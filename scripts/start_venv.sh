@@ -3,7 +3,10 @@
 APP_DIR=/data/flask-deployment
 mkdir -p /data/logs
 
-echo "== Oude apps stoppen =="
+echo "== Oude apps stoppen (venv-processen en eventuele Docker-containers) =="
+if command -v docker >/dev/null 2>&1; then
+    sudo docker rm -f flask_app flask_app_login >/dev/null 2>&1 || true
+fi
 pkill -f "flask_app.py" 2>/dev/null || true
 pkill -f "flask_app_login.py" 2>/dev/null || true
 sleep 1
