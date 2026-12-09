@@ -15,7 +15,14 @@ for APP in flask_app flask_app_login; do
     echo "== $APP: oude container stoppen en verwijderen =="
     sudo docker rm -f "$APP" 2>/dev/null || true
     echo "== $APP: nieuwe container starten op poort $PORT =="
-    sudo docker run -d --name "$APP" --restart unless-stopped -p $PORT:$PORT "$APP"
+    if [ "$APP" = "flask_app_login" ]; then
+        # database buiten de container (volume), blijft bewaard bij een redeployment
+        sudo mkdir -p /data/db/docker
+        sudo docker run -d --name "$APP" --restart unless-stopped -p $PORT:$PORT \
+             -v /data/db/docker:/db -e DB_NAME=/db/login.db "$APP"
+    else
+        sudo docker run -d --name "$APP" --restart unless-stopped -p $PORT:$PORT "$APP"
+    fi
 done
 
 sleep 3
