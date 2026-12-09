@@ -1,23 +1,29 @@
 #!/bin/bash
-# deploy_docker.sh - uitvoeren op de LABVM
-# Prep (Docker), laatste versie uit GitHub, images bouwen,
-# oude containers vervangen en nieuwe starten. Geen manuele tussenstappen.
+# deploy_docker.sh - uitvoeren op de LABVM:  bash deploy_docker.sh   (of --clean)
+# 0. laatste versie op de LABVM ophalen (git pull)
+# 1. prep-script naar de server kopieren en uitvoeren (Docker, service, clone/pull)
+# 2. images bouwen, oude containers vervangen, nieuwe starten
+# 3. end-to-end test
+# --clean: map op de server eerst verwijderen en volledig opnieuw clonen
+set -e
 SERVER=cisco@192.168.80.70
 PORT=2224
 REPO=https://github.com/AAS677/flask-deployment.git
 APP_DIR=/data/flask-deployment
+CLEAN=0; [ "$1" = "--clean" ] && CLEAN=1
+cd "$(dirname "$0")"
 
-echo "### 1. Laatste versie uit GitHub ophalen op de server"
-ssh -p $PORT $SERVER "sudo apt-get install -y -qq git >/dev/null 2>&1; sudo mkdir -p /data && sudo chown \$USER:\$USER /data;
-  if [ -d $APP_DIR/.git ]; then cd $APP_DIR && git pull; else git clone $REPO $APP_DIR; fi"
+echo "### 0. LABVM: laatste versie uit GitHub ophalen"
+git pull -q
+echo "   $(git log -1 --format='%h - %s')"
 
-echo "### 2. Prep-script uitvoeren (Docker)"
-ssh -p $PORT $SERVER "bash $APP_DIR/scripts/prep_docker.sh"
+echo "### 1. Prep-script kopieren naar de server en uitvoeren"
+scp -q -P $PORT scripts/prep_docker.sh $SERVER:/tmp/prep_docker.sh
+ssh -p $PORT $SERVER "REPO=$REPO APP_DIR=$APP_DIR CLEAN=$CLEAN bash /tmp/prep_docker.sh"
 
-echo "### 3. Images bouwen, oude containers vervangen, nieuwe starten"
+echo "### 2. Images bouwen, oude containers vervangen, nieuwe starten"
 ssh -p $PORT $SERVER "bash $APP_DIR/scripts/start_docker.sh"
 
-echo "### 4. Externe test (via Static PAT)"
-sleep 2
-curl -s http://192.168.80.70:8000 | grep -E "Versie|Called via"
-curl -s http://192.168.80.70:8555 | grep -o "<title>.*</title>"
+echo "### 3. End-to-end test"
+sleep 3
+bash scripts/test_apps.sh docker

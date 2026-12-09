@@ -1,23 +1,29 @@
 #!/bin/bash
-# deploy_venv.sh - uitvoeren op de LABVM
-# Haalt de laatste versie uit GitHub op de server, voert het prep-script uit
-# en start beide apps in de venv. Geen manuele tussenstappen.
+# deploy_venv.sh - uitvoeren op de LABVM:  bash deploy_venv.sh   (of --clean)
+# 0. laatste versie op de LABVM ophalen (git pull)
+# 1. prep-script naar de server kopieren en uitvoeren (clone/pull, venv, firewall)
+# 2. beide apps starten in de venv
+# 3. end-to-end test
+# --clean: map op de server eerst verwijderen en volledig opnieuw clonen
+set -e
 SERVER=cisco@192.168.80.70
 PORT=2224
 REPO=https://github.com/AAS677/flask-deployment.git
 APP_DIR=/data/flask-deployment
+CLEAN=0; [ "$1" = "--clean" ] && CLEAN=1
+cd "$(dirname "$0")"
 
-echo "### 1. Laatste versie uit GitHub ophalen op de server"
-ssh -p $PORT $SERVER "sudo apt-get install -y -qq git >/dev/null 2>&1; sudo mkdir -p /data && sudo chown \$USER:\$USER /data;
-  if [ -d $APP_DIR/.git ]; then cd $APP_DIR && git pull; else git clone $REPO $APP_DIR; fi"
+echo "### 0. LABVM: laatste versie uit GitHub ophalen"
+git pull -q
+echo "   $(git log -1 --format='%h - %s')"
 
-echo "### 2. Prep-script uitvoeren"
-ssh -p $PORT $SERVER "bash $APP_DIR/scripts/prep_venv.sh"
+echo "### 1. Prep-script kopieren naar de server en uitvoeren"
+scp -q -P $PORT scripts/prep_venv.sh $SERVER:/tmp/prep_venv.sh
+ssh -p $PORT $SERVER "REPO=$REPO APP_DIR=$APP_DIR CLEAN=$CLEAN bash /tmp/prep_venv.sh"
 
-echo "### 3. Apps starten in de venv"
+echo "### 2. Beide apps starten in de venv"
 ssh -p $PORT $SERVER "bash $APP_DIR/scripts/start_venv.sh"
 
-echo "### 4. Externe test (via Static PAT)"
+echo "### 3. End-to-end test"
 sleep 2
-curl -s http://192.168.80.70:8000 | grep -E "Versie|Called via" 
-curl -s http://192.168.80.70:8555 | grep -o "<title>.*</title>"
+bash scripts/test_apps.sh venv

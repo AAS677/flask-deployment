@@ -16,18 +16,27 @@ eerst met een Python **venv**, daarna met **Docker**.
 
 ## Structuur
 ```
-flask_app/            app 1 + requirements.txt + Dockerfile + .dockerignore
-flask_app_login/      app 2 + requirements.txt + Dockerfile + .dockerignore
-scripts/prep_venv.sh    server: software, folders, venv, dependencies, ufw
-scripts/start_venv.sh   server: oude processen stoppen, apps starten in venv
-scripts/prep_docker.sh  server: folders, Docker installeren, service starten/controleren
+flask_app/              app 1 + requirements.txt + Dockerfile + .dockerignore
+flask_app_login/        app 2 + requirements.txt + Dockerfile + .dockerignore
+scripts/prep_venv.sh    server: DNS, software, folders, git clone/pull, venv + requirements, ufw
+scripts/start_venv.sh   server: oude processen/containers stoppen, apps starten in venv
+scripts/prep_docker.sh  server: DNS, folders, Docker installeren, opslag /data, service, git clone/pull
 scripts/start_docker.sh server: images bouwen, oude containers vervangen, nieuwe starten
-deploy_venv.sh        LABVM: volledige venv-deployment in één commando
-deploy_docker.sh      LABVM: volledige Docker-deployment in één commando
+scripts/test_apps.sh    LABVM: interne + externe test, signup/login, rapport in tests/
+deploy_venv.sh          LABVM: volledige venv-deployment in één commando
+deploy_docker.sh        LABVM: volledige Docker-deployment in één commando
 ```
+
+## Werking van een deployment (vanaf de LABVM)
+1. `git pull` op de LABVM: laatste versie van de scripts
+2. `scp` van het prep-script naar de server, daarna uitvoeren via `ssh`
+3. prep-script op de server: software + `git clone` (eerste keer) of `git pull` (daarna) + venv/Docker
+4. apps starten (venv met nohup, of Docker-containers met port mapping)
+5. `test_apps.sh`: intern, extern, signup en login – resultaat in `tests/test_<datum>.txt`
 
 ## Eenmalig (LABVM)
 ```
+git clone https://github.com/AAS677/flask-deployment.git
 ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
 ssh-copy-id -p 2224 cisco@192.168.80.70
 ssh -t -p 2224 cisco@192.168.80.70 "echo 'cisco ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/cisco"
@@ -36,13 +45,14 @@ SSH-sleutel en sudo zonder wachtwoord: nodig om zonder manuele tussenstappen te 
 
 ## Deployment (LABVM)
 ```
-git clone https://github.com/AAS677/flask-deployment.git
-cd flask-deployment
-./deploy_venv.sh      # voormiddag
-./deploy_docker.sh    # namiddag
+cd ~/flask-deployment
+bash deploy_venv.sh            # voormiddag
+bash deploy_docker.sh          # namiddag
+bash deploy_venv.sh --clean    # map op de server verwijderen en volledig opnieuw clonen
 ```
 
 ## Testen
+- Automatisch: `bash scripts/test_apps.sh` (zit ook in de deploy-scripts)
 - Intern (client-1): `wget -qO- http://10.123.0.254:5050`
-- Extern (Windows/LABVM): http://192.168.80.70:8000 en http://192.168.80.70:8555
-- Redeployment: wijzig "Versie 1" in `flask_app/templates/index.html` op GitHub → `./deploy_docker.sh` → nieuwe versie zichtbaar.
+- Extern (Windows): http://192.168.80.70:8000 en http://192.168.80.70:8555
+- Redeployment: wijzig "Versie" in `flask_app/templates/index.html` op GitHub → `bash deploy_docker.sh` → nieuwe versie zichtbaar.
