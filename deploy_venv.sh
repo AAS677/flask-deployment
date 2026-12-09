@@ -4,18 +4,26 @@
 # 1. prep-script naar de server kopieren en uitvoeren (clone/pull, venv, firewall)
 # 2. beide apps starten in de venv
 # 3. end-to-end test
-# --clean: map op de server eerst verwijderen en volledig opnieuw clonen
+# --clean: alles op de server eerst verwijderen en volledig opnieuw opbouwen
+# Dit script werkt ook alleen: als ~/flask-deployment ontbreekt, wordt de repo eerst gecloned.
 set -e
 SERVER=cisco@192.168.80.70
 PORT=2224
 REPO=https://github.com/AAS677/flask-deployment.git
 APP_DIR=/data/flask-deployment
 CLEAN=0; [ "$1" = "--clean" ] && CLEAN=1
-cd "$(dirname "$0")"
+LOCAL=$HOME/flask-deployment
 
 echo "### 0. LABVM: laatste versie uit GitHub ophalen"
-git pull -q
-echo "   $(git log -1 --format='%h - %s')"
+if [ -d "$LOCAL/.git" ]; then
+    git -C "$LOCAL" pull -q
+    echo "   git pull in $LOCAL"
+else
+    git clone -q "$REPO" "$LOCAL"
+    echo "   git clone $REPO -> $LOCAL"
+fi
+cd "$LOCAL"
+echo "   versie: $(git log -1 --format='%h - %s')"
 
 echo "### 1. Prep-script kopieren naar de server en uitvoeren"
 scp -q -P $PORT scripts/prep_venv.sh $SERVER:/tmp/prep_venv.sh

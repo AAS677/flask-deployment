@@ -28,7 +28,9 @@ echo "   $APP_DIR en /data/logs"
 
 echo "== 4. Laatste versie uit GitHub =="
 if [ "$CLEAN" = "1" ]; then
-    echo "   --clean: oude map verwijderen"
+    echo "   --clean: oude apps stoppen en map verwijderen"
+    pkill -f "flask_app.py" 2>/dev/null || true
+    pkill -f "flask_app_login.py" 2>/dev/null || true
     rm -rf "$APP_DIR"
 fi
 if [ -d "$APP_DIR/.git" ]; then

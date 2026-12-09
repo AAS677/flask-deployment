@@ -45,7 +45,9 @@ sudo docker info --format '   {{.ServerVersion}} | root: {{.DockerRootDir}} | st
 
 echo "== 6. Laatste versie uit GitHub =="
 if [ "$CLEAN" = "1" ]; then
-    echo "   --clean: oude map verwijderen"
+    echo "   --clean: oude containers, images en map verwijderen"
+    sudo docker rm -f flask_app flask_app_login >/dev/null 2>&1 || true
+    sudo docker rmi -f flask_app flask_app_login >/dev/null 2>&1 || true
     rm -rf "$APP_DIR"
 fi
 if [ -d "$APP_DIR/.git" ]; then

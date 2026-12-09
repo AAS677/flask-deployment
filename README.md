@@ -23,6 +23,8 @@ scripts/start_venv.sh   server: oude processen/containers stoppen, apps starten 
 scripts/prep_docker.sh  server: DNS, folders, Docker installeren, opslag /data, service, git clone/pull
 scripts/start_docker.sh server: images bouwen, oude containers vervangen, nieuwe starten
 scripts/test_apps.sh    LABVM: interne + externe test, signup/login, rapport in tests/
+scripts/show_users.py   toont de gebruikers in de SQLite-database
+show_users.sh           LABVM: bash show_users.sh venv|docker|labvm
 deploy_venv.sh          LABVM: volledige venv-deployment in één commando
 deploy_docker.sh        LABVM: volledige Docker-deployment in één commando
 ```
@@ -50,6 +52,15 @@ bash deploy_venv.sh            # voormiddag
 bash deploy_docker.sh          # namiddag
 bash deploy_venv.sh --clean    # map op de server verwijderen en volledig opnieuw clonen
 ```
+
+## Database (flask_app_login)
+- venv op de server: `/data/db/login_venv.db`
+- Docker: volume `/data/db/docker` op de server → `/db/login.db` in de container (blijft bewaard bij redeployment)
+- Gebruikers tonen vanaf de LABVM: `bash show_users.sh venv` of `bash show_users.sh docker`
+
+## Alles verwijderen en opnieuw deployen
+`bash deploy_docker.sh --clean` verwijdert containers, images en de map op de server en bouwt alles opnieuw op.
+Het deploy-script werkt ook alleen: als `~/flask-deployment` op de LABVM ontbreekt, clonet het de repo eerst.
 
 ## Testen
 - Automatisch: `bash scripts/test_apps.sh` (zit ook in de deploy-scripts)
