@@ -21,13 +21,13 @@ sudo chown "$USER":"$USER" /data
 
 echo "== 3. Docker en git installeren indien nodig =="
 if ! command -v docker >/dev/null 2>&1; then
-    sudo apt-get update -qq
-    sudo apt-get install -y -qq docker.io >/dev/null
+    sudo apt-get -o DPkg::Lock::Timeout=600 update -qq
+    sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq docker.io >/dev/null
     echo "   Docker geinstalleerd"
 else
     echo "   Docker is al geinstalleerd"
 fi
-command -v git >/dev/null 2>&1 || sudo apt-get install -y -qq git >/dev/null
+command -v git >/dev/null 2>&1 || sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq git >/dev/null
 
 echo "== 4. Docker-opslag op /data (root-schijf is maar 4 GB) =="
 WANTED='{"data-root": "/data/docker", "features": {"containerd-snapshotter": false}}'

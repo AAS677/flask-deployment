@@ -95,7 +95,10 @@ restore_db() {
 }
 
 router_nat() {
-    python3 "$LOCAL/scripts/router_nat.py" || echo "   !! router niet automatisch ingesteld, zie README (Static PAT)"
+    if ! python3 "$LOCAL/scripts/router_nat.py" 2>/tmp/router_nat.err; then
+        echo "   !! netmiko kon niet verbinden met router-1 ($(tail -1 /tmp/router_nat.err))"
+        echo "      controleer de Static PAT manueel: show running-config | include nat"
+    fi
 }
 
 cron_backup() {

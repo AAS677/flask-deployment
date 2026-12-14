@@ -17,8 +17,14 @@ fi
 getent hosts github.com | head -1
 
 echo "== 2. Software installeren (git, python3-venv, pip, ufw) =="
-sudo apt-get update -qq
-sudo apt-get install -y -qq git python3-venv python3-pip ufw >/dev/null
+# enkel installeren wat ontbreekt; wachten als apt bezig is (automatische updates na het opstarten)
+APT="sudo apt-get -o DPkg::Lock::Timeout=600"
+if ! dpkg -s git python3-venv python3-pip ufw >/dev/null 2>&1; then
+    $APT update -qq
+    $APT install -y -qq git python3-venv python3-pip ufw >/dev/null
+else
+    echo "   alles al geinstalleerd"
+fi
 echo "   $(git --version) | $(python3 --version)"
 
 echo "== 3. Folders =="
