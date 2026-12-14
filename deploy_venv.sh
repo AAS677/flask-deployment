@@ -1,37 +1,38 @@
 #!/bin/bash
-# deploy_venv.sh - uitvoeren op de LABVM:  bash deploy_venv.sh   (of --clean)
-# 0. laatste versie op de LABVM ophalen (git pull)
-# 1. prep-script naar de server kopieren en uitvoeren (clone/pull, venv, firewall)
-# 2. beide apps starten in de venv
-# 3. end-to-end test
-# --clean: alles op de server eerst verwijderen en volledig opnieuw opbouwen
-# Dit script werkt ook alleen: als ~/flask-deployment ontbreekt, wordt de repo eerst gecloned.
+# deploy_venv.sh - venv-deployment vanaf de LABVM:  bash deploy_venv.sh  (of --clean)
+# flask_app 5051 (extern 8001), flask_app_login 5556 (extern 8556), als systemd-service
 set -e
-SERVER=cisco@192.168.80.70
-PORT=2224
 REPO=https://github.com/AAS677/flask-deployment.git
-APP_DIR=/data/flask-deployment
-CLEAN=0; [ "$1" = "--clean" ] && CLEAN=1
 LOCAL=$HOME/flask-deployment
+OPT_CLEAN=0; [ "$1" = "--clean" ] && OPT_CLEAN=1
 
 echo "### 0. LABVM: laatste versie uit GitHub ophalen"
-if [ -d "$LOCAL/.git" ]; then
-    git -C "$LOCAL" pull -q
-    echo "   git pull in $LOCAL"
-else
-    git clone -q "$REPO" "$LOCAL"
-    echo "   git clone $REPO -> $LOCAL"
+if [ ! -d "$LOCAL/.git" ]; then
+    git clone -q "$REPO" "$LOCAL" && echo "   git clone $REPO -> $LOCAL"
 fi
-cd "$LOCAL"
-echo "   versie: $(git log -1 --format='%h - %s')"
+source "$LOCAL/scripts/common.sh"
+labvm_repo
 
-echo "### 1. Prep-script kopieren naar de server en uitvoeren"
-scp -q -P $PORT scripts/prep_venv.sh $SERVER:/tmp/prep_venv.sh
-ssh -p $PORT $SERVER "REPO=$REPO APP_DIR=$APP_DIR CLEAN=$CLEAN bash /tmp/prep_venv.sh"
+echo "### 1. Server: bereikbaarheid en toegang (SSH-sleutel, sudo)"
+wacht_op_server
+toegang
 
-echo "### 2. Beide apps starten in de venv"
-ssh -p $PORT $SERVER "bash $APP_DIR/scripts/start_venv.sh"
+echo "### 2. Backup van de databases naar de LABVM ($BACKUP)"
+backup_db
 
-echo "### 3. End-to-end test"
+echo "### 3. Router-1: Static PAT controleren (netmiko)"
+router_nat
+
+echo "### 4. Prep-script venv (DNS, software, git clone/pull, venv, firewall)"
+CLEAN=$OPT_CLEAN prep prep_venv.sh
+
+echo "### 5. Database terugzetten uit de backup (indien weg)"
+restore_db
+
+echo "### 6. Apps starten in de venv"
+srv "bash $APP_DIR/scripts/start_venv.sh"
+
+echo "### 7. End-to-end test"
 sleep 2
-bash scripts/test_apps.sh venv
+bash "$LOCAL/scripts/test_apps.sh" venv
+bash "$LOCAL/show_users.sh" venv

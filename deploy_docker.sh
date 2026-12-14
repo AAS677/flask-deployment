@@ -1,37 +1,38 @@
 #!/bin/bash
-# deploy_docker.sh - uitvoeren op de LABVM:  bash deploy_docker.sh   (of --clean)
-# 0. laatste versie op de LABVM ophalen (git pull)
-# 1. prep-script naar de server kopieren en uitvoeren (Docker, service, clone/pull)
-# 2. images bouwen, oude containers vervangen, nieuwe starten
-# 3. end-to-end test
-# --clean: alles op de server eerst verwijderen en volledig opnieuw opbouwen
-# Dit script werkt ook alleen: als ~/flask-deployment ontbreekt, wordt de repo eerst gecloned.
+# deploy_docker.sh - Docker-deployment vanaf de LABVM:  bash deploy_docker.sh  (of --clean)
+# flask_app 5050 (extern 8000), flask_app_login 5555 (extern 8555)
 set -e
-SERVER=cisco@192.168.80.70
-PORT=2224
 REPO=https://github.com/AAS677/flask-deployment.git
-APP_DIR=/data/flask-deployment
-CLEAN=0; [ "$1" = "--clean" ] && CLEAN=1
 LOCAL=$HOME/flask-deployment
+OPT_CLEAN=0; [ "$1" = "--clean" ] && OPT_CLEAN=1
 
 echo "### 0. LABVM: laatste versie uit GitHub ophalen"
-if [ -d "$LOCAL/.git" ]; then
-    git -C "$LOCAL" pull -q
-    echo "   git pull in $LOCAL"
-else
-    git clone -q "$REPO" "$LOCAL"
-    echo "   git clone $REPO -> $LOCAL"
+if [ ! -d "$LOCAL/.git" ]; then
+    git clone -q "$REPO" "$LOCAL" && echo "   git clone $REPO -> $LOCAL"
 fi
-cd "$LOCAL"
-echo "   versie: $(git log -1 --format='%h - %s')"
+source "$LOCAL/scripts/common.sh"
+labvm_repo
 
-echo "### 1. Prep-script kopieren naar de server en uitvoeren"
-scp -q -P $PORT scripts/prep_docker.sh $SERVER:/tmp/prep_docker.sh
-ssh -p $PORT $SERVER "REPO=$REPO APP_DIR=$APP_DIR CLEAN=$CLEAN bash /tmp/prep_docker.sh"
+echo "### 1. Server: bereikbaarheid en toegang (SSH-sleutel, sudo)"
+wacht_op_server
+toegang
 
-echo "### 2. Images bouwen, oude containers vervangen, nieuwe starten"
-ssh -p $PORT $SERVER "bash $APP_DIR/scripts/start_docker.sh"
+echo "### 2. Backup van de databases naar de LABVM ($BACKUP)"
+backup_db
 
-echo "### 3. End-to-end test"
+echo "### 3. Router-1: Static PAT controleren (netmiko)"
+router_nat
+
+echo "### 4. Prep-script Docker (DNS, Docker, service, git clone/pull)"
+CLEAN=$OPT_CLEAN prep prep_docker.sh
+
+echo "### 5. Database terugzetten uit de backup (indien weg)"
+restore_db
+
+echo "### 6. Images bouwen, oude containers vervangen, nieuwe starten"
+srv "bash $APP_DIR/scripts/start_docker.sh"
+
+echo "### 7. End-to-end test"
 sleep 3
-bash scripts/test_apps.sh docker
+bash "$LOCAL/scripts/test_apps.sh" docker
+bash "$LOCAL/show_users.sh" docker

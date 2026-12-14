@@ -23,14 +23,13 @@ echo "   $(git --version) | $(python3 --version)"
 
 echo "== 3. Folders =="
 sudo mkdir -p /data /data/logs
-sudo chown -R "$USER":"$USER" /data
+sudo chown "$USER":"$USER" /data /data/logs
 echo "   $APP_DIR en /data/logs"
 
 echo "== 4. Laatste versie uit GitHub =="
 if [ "$CLEAN" = "1" ]; then
     echo "   --clean: oude apps stoppen en map verwijderen"
-    pkill -f "flask_app.py" 2>/dev/null || true
-    pkill -f "flask_app_login.py" 2>/dev/null || true
+    sudo systemctl stop venv-flask-app venv-flask-login 2>/dev/null || true
     rm -rf "$APP_DIR"
 fi
 if [ -d "$APP_DIR/.git" ]; then
@@ -56,6 +55,8 @@ echo "== 6. Firewall (ufw) =="
 sudo ufw allow 22/tcp   >/dev/null
 sudo ufw allow 5050/tcp >/dev/null
 sudo ufw allow 5555/tcp >/dev/null
+sudo ufw allow 5051/tcp >/dev/null
+sudo ufw allow 5556/tcp >/dev/null
 sudo ufw --force enable >/dev/null
 sudo ufw status | grep -E "Status|ALLOW" | grep -v v6
 echo "== prep_venv klaar =="

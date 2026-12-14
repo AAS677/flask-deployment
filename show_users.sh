@@ -1,14 +1,17 @@
 #!/bin/bash
-# show_users.sh - uitvoeren op de LABVM: toont de gebruikers in de database
-# gebruik: bash show_users.sh venv     (server, venv-deployment)
-#          bash show_users.sh docker   (server, Docker-deployment, volume /data/db/docker)
-#          bash show_users.sh labvm    (lokale test in de LABVM)
-SERVER=cisco@192.168.80.70
-PORT=2224
-cd "$(dirname "$0")"
+# show_users.sh - gebruikers in de databases tonen (vanaf de LABVM)
+#   bash show_users.sh venv     database van de venv-versie   (/data/db/login_venv.db)
+#   bash show_users.sh docker   database van de Docker-versie (/data/db/docker/login.db)
+#   bash show_users.sh open     beide databases kopieren en openen in DB Browser for SQLite
+source "$HOME/flask-deployment/scripts/common.sh"
+PY="$LOCAL/scripts/show_users.py"
 case "$1" in
-  venv)   ssh -p $PORT $SERVER "python3 - /data/db/login_venv.db" < scripts/show_users.py ;;
-  docker) ssh -p $PORT $SERVER "sudo python3 - /data/db/docker/login.db" < scripts/show_users.py ;;
-  labvm)  python3 scripts/show_users.py flask_app_login/login.db ;;
-  *)      echo "gebruik: bash show_users.sh venv|docker|labvm" ;;
+  venv)   echo "== venv (poort 5556 / extern 8556) ==";   srv "sudo python3 - /data/db/login_venv.db" < "$PY" ;;
+  docker) echo "== Docker (poort 5555 / extern 8555) =="; srv "sudo python3 - /data/db/docker/login.db" < "$PY" ;;
+  open)   srv "sudo cat /data/db/login_venv.db"    > ~/db_venv.db   2>/dev/null
+          srv "sudo cat /data/db/docker/login.db"  > ~/db_docker.db 2>/dev/null
+          sqlitebrowser ~/db_venv.db   >/dev/null 2>&1 &
+          sqlitebrowser ~/db_docker.db >/dev/null 2>&1 &
+          echo "geopend: ~/db_venv.db en ~/db_docker.db (Browse Data -> USERS)" ;;
+  *)      echo "gebruik: bash show_users.sh venv|docker|open" ;;
 esac
